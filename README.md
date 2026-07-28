@@ -4,16 +4,24 @@ This binding integrates Toshiba air conditioners into openHAB via the
 [toshiba2mqtt](https://github.com/quinche/toshiba2mqtt) Python service, which
 bridges Toshiba ACs to MQTT.
 
+> **⚠️ Prerequisite — the [toshiba2mqtt](https://github.com/quinche/toshiba2mqtt) service.**
+> This binding does **not** talk to Toshiba's cloud directly. It consumes the
+> MQTT topics published by the companion **toshiba2mqtt** Python service, which
+> handles the Toshiba cloud login and the Azure IoT Hub push channel. You must
+> have that service running and connected to your MQTT broker first. Auto-discovery
+> relies on its retained `<prefix>/+/supported` topics.
+
 Unlike the generic MQTT binding, this binding opens **its own** MQTT connection
 using the openHAB MQTT transport bundle
 (`org.openhab.core.io.transport.mqtt.MqttBrokerConnection`) and provides
 automatic discovery of AC units by listening to the retained
 `<prefix>/+/supported` topics.
 
-> **Status:** This binding has been written against the openHAB 5.x API
-> (openHAB core `5.3.0-SNAPSHOT`, Java 21) but has **not yet been compiled or
-> runtime-tested**. See [BUILD.md](BUILD.md) for how to build it and the
-> honest list of open risks.
+> **Status:** Built and running in production against openHAB **5.1.4**
+> (parent POM `5.1.5-SNAPSHOT`, Java 21). Bridge + AC auto-discovery, control,
+> live state, and energy reporting are verified working. Retained values are
+> delivered reliably across restarts via a deterministic re-subscribe on broker
+> (re)connect. See [BUILD.md](BUILD.md) for how to build and deploy it.
 
 ## Reference bindings
 
