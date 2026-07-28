@@ -313,8 +313,7 @@ public class Toshiba2MqttAcHandler extends BaseThingHandler
         }
         try {
             BigDecimal wh = new BigDecimal(value);
-            updateState(Toshiba2MqttBindingConstants.CHANNEL_ENERGY,
-                    new QuantityType<>(wh, Units.WATT_HOUR));
+            updateState(Toshiba2MqttBindingConstants.CHANNEL_ENERGY, new QuantityType<>(wh, Units.WATT_HOUR));
         } catch (NumberFormatException e) {
             logger.debug("Invalid energy_wh payload '{}': {}", value, e.getMessage());
         }
