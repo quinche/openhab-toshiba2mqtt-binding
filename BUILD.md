@@ -1,8 +1,9 @@
 # Building the Toshiba2MQTT binding
 
 > **Honest status:** This binding was written by static analysis against the
-> current openHAB 5.x API (openHAB core `main`, targeting the
-> `org.openhab.addons.reactor.bundles` parent version `5.3.0-SNAPSHOT`, Java 21).
+> current openHAB 5.x API (openHAB core, targeting the
+> `org.openhab.addons.reactor.bundles` parent version `5.1.5-SNAPSHOT` to match
+> an openHAB 5.1.4 runtime, Java 21).
 > It has **NOT been compiled or runtime-tested** on the machine that generated
 > it — no JDK/Maven was available there. A first real compile pass is required
 > and will very likely surface small fixes (imports, exact SI unit constants,
@@ -26,10 +27,12 @@ Spotless/Checkstyle, bnd/OSGi tooling).
    cd openhab-addons
    ```
 
-   Make sure the `org.openhab.addons.reactor.bundles` version in this binding's
-   `pom.xml` matches the version in the checkout's `bundles/pom.xml`
-   (currently `5.3.0-SNAPSHOT`). Adjust if you build against a released tag
-   (e.g. `5.2.0`).
+   **Important:** the `org.openhab.addons.reactor.bundles` version in this
+   binding's `pom.xml` **must match** the version in the checkout's
+   `bundles/pom.xml`. This binding currently targets `5.1.5-SNAPSHOT` (the
+   `5.1.x` branch, compatible with an openHAB 5.1.4 runtime). If you build
+   against a different branch/tag, set the parent `<version>` in `pom.xml` to
+   whatever `grep -m1 "<version>" bundles/pom.xml` reports.
 
 3. Copy this binding into the checkout:
 
