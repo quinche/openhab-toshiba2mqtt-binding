@@ -1,0 +1,223 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<thing:thing-descriptions bindingId="toshiba2mqtt"
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xmlns:thing="https://openhab.org/schemas/thing-description/v1.0.0"
+	xsi:schemaLocation="https://openhab.org/schemas/thing-description/v1.0.0 https://openhab.org/schemas/thing-description-1.0.0.xsd">
+
+	<!-- Bridge: MQTT broker connection used by the toshiba2mqtt service -->
+	<bridge-type id="broker">
+		<label>Toshiba2MQTT Broker</label>
+		<description>A connection to the MQTT broker used by the toshiba2mqtt service. The bridge opens its own MQTT
+			connection (via the openHAB MQTT transport) and auto-discovers AC units.</description>
+
+		<config-description>
+			<parameter name="host" type="text" required="true">
+				<label>Broker Hostname/IP</label>
+				<description>The IP/hostname of the MQTT broker.</description>
+				<context>network-address</context>
+			</parameter>
+			<parameter name="port" type="integer" min="1" max="65535">
+				<label>Broker Port</label>
+				<description>The MQTT broker port. Defaults to 1883 (or 8883 for a secure connection).</description>
+				<default>1883</default>
+			</parameter>
+			<parameter name="secure" type="boolean">
+				<label>Secure Connection</label>
+				<description>Use TLS/SSL to connect to the broker.</description>
+				<default>false</default>
+				<advanced>true</advanced>
+			</parameter>
+			<parameter name="username" type="text">
+				<label>Username</label>
+				<description>Optional MQTT username.</description>
+			</parameter>
+			<parameter name="password" type="text">
+				<label>Password</label>
+				<description>Optional MQTT password.</description>
+				<context>password</context>
+			</parameter>
+			<parameter name="prefix" type="text">
+				<label>Topic Prefix</label>
+				<description>The MQTT topic prefix used by the toshiba2mqtt service.</description>
+				<default>toshiba2mqtt</default>
+			</parameter>
+			<parameter name="qos" type="integer">
+				<label>Quality of Service</label>
+				<options>
+					<option value="0">At most once (0)</option>
+					<option value="1">At least once (1)</option>
+					<option value="2">Exactly once (2)</option>
+				</options>
+				<default>0</default>
+				<advanced>true</advanced>
+			</parameter>
+			<parameter name="clientId" type="text">
+				<label>Client ID</label>
+				<description>Optional fixed MQTT client ID. Leave empty to auto-generate one.</description>
+				<advanced>true</advanced>
+			</parameter>
+		</config-description>
+	</bridge-type>
+
+	<!-- Thing: a single Toshiba AC unit -->
+	<thing-type id="ac">
+		<supported-bridge-type-refs>
+			<bridge-type-ref id="broker"/>
+		</supported-bridge-type-refs>
+
+		<label>Toshiba AC Unit</label>
+		<description>A single Toshiba air conditioner exposed by the toshiba2mqtt service.</description>
+
+		<channels>
+			<channel id="power" typeId="power"/>
+			<channel id="mode" typeId="mode"/>
+			<channel id="temperature" typeId="temperature"/>
+			<channel id="fan" typeId="fan"/>
+			<channel id="swing" typeId="swing"/>
+			<channel id="airPureIon" typeId="airPureIon"/>
+			<channel id="meritA" typeId="meritA"/>
+			<channel id="meritB" typeId="meritB"/>
+			<channel id="powerSelect" typeId="powerSelect"/>
+			<channel id="indoorTemperature" typeId="indoorTemperature"/>
+			<channel id="outdoorTemperature" typeId="outdoorTemperature"/>
+			<channel id="selfCleaning" typeId="selfCleaning"/>
+			<channel id="wirelessLed" typeId="wirelessLed"/>
+			<channel id="energy" typeId="energy"/>
+		</channels>
+
+		<representation-property>slug</representation-property>
+
+		<config-description>
+			<parameter name="slug" type="text" required="true">
+				<label>Unit Slug</label>
+				<description>The MQTT slug identifying this unit (the &lt;slug&gt; segment of the topic tree, e.g.
+					"wohnzimmer").</description>
+			</parameter>
+		</config-description>
+	</thing-type>
+
+	<!-- Channel types -->
+	<channel-type id="power">
+		<item-type>Switch</item-type>
+		<label>Power</label>
+		<description>Turns the AC unit on or off.</description>
+		<category>Switch</category>
+	</channel-type>
+
+	<channel-type id="mode">
+		<item-type>String</item-type>
+		<label>Mode</label>
+		<description>Operating mode (e.g. AUTO, COOL, DRY, FAN, HEAT).</description>
+		<state>
+			<options>
+				<option value="AUTO">Auto</option>
+				<option value="COOL">Cool</option>
+				<option value="DRY">Dry</option>
+				<option value="FAN">Fan</option>
+				<option value="HEAT">Heat</option>
+			</options>
+		</state>
+	</channel-type>
+
+	<channel-type id="temperature">
+		<item-type>Number:Temperature</item-type>
+		<label>Target Temperature</label>
+		<description>The temperature setpoint.</description>
+		<category>Temperature</category>
+		<state min="17" max="30" step="1" pattern="%.0f %unit%"/>
+	</channel-type>
+
+	<channel-type id="fan">
+		<item-type>String</item-type>
+		<label>Fan Speed</label>
+		<description>Fan speed (e.g. AUTO, QUIET, LOW, MEDIUM, HIGH).</description>
+		<state>
+			<options>
+				<option value="AUTO">Auto</option>
+				<option value="QUIET">Quiet</option>
+				<option value="LOW">Low</option>
+				<option value="MEDIUM_LOW">Medium Low</option>
+				<option value="MEDIUM">Medium</option>
+				<option value="MEDIUM_HIGH">Medium High</option>
+				<option value="HIGH">High</option>
+			</options>
+		</state>
+	</channel-type>
+
+	<channel-type id="swing">
+		<item-type>String</item-type>
+		<label>Swing</label>
+		<description>Air flow direction / swing mode.</description>
+	</channel-type>
+
+	<channel-type id="airPureIon">
+		<item-type>Switch</item-type>
+		<label>Air Pure Ion</label>
+		<description>Enables/disables the air pure ion function.</description>
+		<category>Switch</category>
+	</channel-type>
+
+	<channel-type id="meritA">
+		<item-type>String</item-type>
+		<label>Merit A</label>
+		<description>Merit A special function (e.g. HIGH_POWER, ECO, COMFORT, SLEEP_CARE).</description>
+	</channel-type>
+
+	<channel-type id="meritB">
+		<item-type>String</item-type>
+		<label>Merit B</label>
+		<description>Merit B special function (e.g. FIREPLACE_1, FIREPLACE_2).</description>
+	</channel-type>
+
+	<channel-type id="powerSelect">
+		<item-type>String</item-type>
+		<label>Power Select</label>
+		<description>Power limit selection (POWER_50, POWER_75, POWER_100).</description>
+		<state>
+			<options>
+				<option value="POWER_50">50%</option>
+				<option value="POWER_75">75%</option>
+				<option value="POWER_100">100%</option>
+			</options>
+		</state>
+	</channel-type>
+
+	<channel-type id="indoorTemperature">
+		<item-type>Number:Temperature</item-type>
+		<label>Indoor Temperature</label>
+		<description>The measured indoor temperature.</description>
+		<category>Temperature</category>
+		<state readOnly="true" pattern="%.1f %unit%"/>
+	</channel-type>
+
+	<channel-type id="outdoorTemperature">
+		<item-type>Number:Temperature</item-type>
+		<label>Outdoor Temperature</label>
+		<description>The measured outdoor temperature.</description>
+		<category>Temperature</category>
+		<state readOnly="true" pattern="%.1f %unit%"/>
+	</channel-type>
+
+	<channel-type id="selfCleaning">
+		<item-type>Switch</item-type>
+		<label>Self Cleaning</label>
+		<description>Whether the self-cleaning function is active.</description>
+		<state readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="wirelessLed" advanced="true">
+		<item-type>Switch</item-type>
+		<label>Wireless LED</label>
+		<description>Whether the wireless LED is on.</description>
+		<state readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="energy">
+		<item-type>Number:Energy</item-type>
+		<label>Energy</label>
+		<description>Cumulative energy consumption reported by the unit (Wh).</description>
+		<category>Energy</category>
+		<state readOnly="true" pattern="%.0f %unit%"/>
+	</channel-type>
+
+</thing:thing-descriptions>

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>org.openhab.addons.bundles</groupId>
+    <artifactId>org.openhab.addons.reactor.bundles</artifactId>
+    <version>5.3.0-SNAPSHOT</version>
+  </parent>
+
+  <artifactId>org.openhab.binding.toshiba2mqtt</artifactId>
+
+  <name>openHAB Add-ons :: Bundles :: Toshiba2MQTT Binding</name>
+
+  <!--
+    This binding uses the openHAB MQTT transport bundle
+    (org.openhab.core.io.transport.mqtt). That bundle is provided by the
+    "openhab-transport-mqtt" Karaf feature (see src/main/feature/feature.xml)
+    and by the openHAB core reactor, so no explicit <dependency> entry is
+    required here when building inside an openhab-addons checkout: the reactor
+    already exposes the core transport bundle on the compile classpath.
+
+    If you build this bundle stand-alone (outside the addons reactor) you must
+    add org.openhab.core.io.transport.mqtt (and its transitive HiveMQ client)
+    to the classpath yourself - see BUILD.md.
+  -->
+
+</project>
