@@ -46,8 +46,8 @@ import com.google.gson.JsonSyntaxException;
  * @author OpenClaw assistant - Initial contribution
  */
 @NonNullByDefault
-public class Toshiba2MqttDiscoveryService
-        extends AbstractThingHandlerDiscoveryService<Toshiba2MqttBrokerHandler> implements MqttMessageSubscriber {
+public class Toshiba2MqttDiscoveryService extends AbstractThingHandlerDiscoveryService<Toshiba2MqttBrokerHandler>
+        implements MqttMessageSubscriber {
 
     private static final int DISCOVERY_TIMEOUT_SECONDS = 10;
 
@@ -161,9 +161,8 @@ public class Toshiba2MqttDiscoveryService
         ThingTypeUID typeUID = Toshiba2MqttBindingConstants.THING_TYPE_AC;
         ThingUID thingUID = new ThingUID(typeUID, bridgeUID, slug);
 
-        DiscoveryResult result = DiscoveryResultBuilder.create(thingUID).withBridge(bridgeUID)
-                .withThingType(typeUID).withLabel("Toshiba AC " + name)
-                .withProperty(Toshiba2MqttBindingConstants.CONFIG_SLUG, slug)
+        DiscoveryResult result = DiscoveryResultBuilder.create(thingUID).withBridge(bridgeUID).withThingType(typeUID)
+                .withLabel("Toshiba AC " + name).withProperty(Toshiba2MqttBindingConstants.CONFIG_SLUG, slug)
                 .withProperty(Toshiba2MqttBindingConstants.PROPERTY_NAME, name)
                 .withRepresentationProperty(Toshiba2MqttBindingConstants.CONFIG_SLUG).build();
         thingDiscovered(result);
