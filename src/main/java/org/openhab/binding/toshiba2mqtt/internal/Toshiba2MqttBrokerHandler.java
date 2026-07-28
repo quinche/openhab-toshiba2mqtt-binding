@@ -66,7 +66,40 @@ public class Toshiba2MqttBrokerHandler extends BaseBridgeHandler implements Mqtt
      */
     private final ConcurrentHashMap<String, CopyOnWriteArrayList<MqttMessageSubscriber>> listeners = new ConcurrentHashMap<>();
 
+    /**
+     * Handlers that want to (re-)subscribe their topics whenever the broker
+     * connection is (re-)established. Registered by the AC things.
+     */
+    private final CopyOnWriteArrayList<ConnectionListener> connectionListeners = new CopyOnWriteArrayList<>();
+
     private volatile @Nullable Toshiba2MqttDiscoveryService discoveryService;
+
+    /**
+     * Callback for child handlers that need to react to broker (re-)connections.
+     * Implemented by the AC handlers so they can (re-)subscribe their topics at a
+     * well-defined point in time (after their topic fields are set), which is what
+     * makes retained-message delivery reliable across restarts.
+     */
+    public interface ConnectionListener {
+        void onBrokerConnected();
+    }
+
+    public void registerConnectionListener(ConnectionListener listener) {
+        connectionListeners.addIfAbsent(listener);
+        // If we are already connected, fire immediately so a late-joining handler
+        // still gets its (retained) subscriptions right away.
+        if (isConnected()) {
+            try {
+                listener.onBrokerConnected();
+            } catch (RuntimeException e) {
+                logger.warn("Connection listener failed on immediate notify: {}", e.getMessage());
+            }
+        }
+    }
+
+    public void unregisterConnectionListener(ConnectionListener listener) {
+        connectionListeners.remove(listener);
+    }
 
     public Toshiba2MqttBrokerHandler(Bridge bridge) {
         super(bridge);
@@ -136,9 +169,20 @@ public class Toshiba2MqttBrokerHandler extends BaseBridgeHandler implements Mqtt
     @Override
     public void connectionStateChanged(MqttConnectionState state, @Nullable Throwable error) {
         if (state == MqttConnectionState.CONNECTED) {
-            updateStatus(ThingStatus.ONLINE);
-            // (Re-)subscribe all currently registered listeners now that the client is up.
+            // Let the AC handlers (re-)compute topics and register their listeners
+            // BEFORE we flip to ONLINE. This is the single, deterministic point at
+            // which subscriptions happen, so retained values (e.g. energy_wh) are
+            // delivered reliably instead of racing against bridgeStatusChanged().
+            for (ConnectionListener listener : connectionListeners) {
+                try {
+                    listener.onBrokerConnected();
+                } catch (RuntimeException e) {
+                    logger.warn("Connection listener failed: {}", e.getMessage());
+                }
+            }
+            // (Re-)subscribe everything currently registered now that the client is up.
             resubscribeAll();
+            updateStatus(ThingStatus.ONLINE);
             // Kick off discovery subscription.
             Toshiba2MqttDiscoveryService ds = discoveryService;
             if (ds != null) {

@@ -55,7 +55,8 @@ import com.google.gson.JsonSyntaxException;
  * @author OpenClaw assistant - Initial contribution
  */
 @NonNullByDefault
-public class Toshiba2MqttAcHandler extends BaseThingHandler implements MqttMessageSubscriber {
+public class Toshiba2MqttAcHandler extends BaseThingHandler
+        implements MqttMessageSubscriber, Toshiba2MqttBrokerHandler.ConnectionListener {
 
     private final Logger logger = LoggerFactory.getLogger(Toshiba2MqttAcHandler.class);
     private final Gson gson = new Gson();
@@ -98,16 +99,16 @@ public class Toshiba2MqttAcHandler extends BaseThingHandler implements MqttMessa
         }
 
         String base = broker.getPrefix() + "/" + slug;
-        String st = base + "/" + Toshiba2MqttBindingConstants.TOPIC_SEG_STATE;
-        String at = base + "/" + Toshiba2MqttBindingConstants.TOPIC_SEG_AVAILABLE;
-        String et = base + "/" + Toshiba2MqttBindingConstants.TOPIC_SEG_ENERGY_WH;
-        stateTopic = st;
-        availableTopic = at;
-        energyTopic = et;
+        stateTopic = base + "/" + Toshiba2MqttBindingConstants.TOPIC_SEG_STATE;
+        availableTopic = base + "/" + Toshiba2MqttBindingConstants.TOPIC_SEG_AVAILABLE;
+        energyTopic = base + "/" + Toshiba2MqttBindingConstants.TOPIC_SEG_ENERGY_WH;
 
-        broker.subscribe(st, this);
-        broker.subscribe(at, this);
-        broker.subscribe(et, this);
+        // Register as a connection listener. The broker calls onBrokerConnected()
+        // now (if already connected) or as soon as the connection comes up, which
+        // is the single deterministic place where we (re-)subscribe. This avoids
+        // the previous race between initialize()/bridgeStatusChanged()/resubscribeAll
+        // that could drop the retained energy_wh value.
+        broker.registerConnectionListener(this);
 
         if (broker.isConnected()) {
             updateStatus(ThingStatus.ONLINE);
@@ -117,9 +118,31 @@ public class Toshiba2MqttAcHandler extends BaseThingHandler implements MqttMessa
     }
 
     @Override
+    public void onBrokerConnected() {
+        Toshiba2MqttBrokerHandler broker = getBrokerHandler();
+        if (broker == null) {
+            return;
+        }
+        String s = stateTopic;
+        String a = availableTopic;
+        String e = energyTopic;
+        if (s != null) {
+            broker.subscribe(s, this);
+        }
+        if (a != null) {
+            broker.subscribe(a, this);
+        }
+        if (e != null) {
+            broker.subscribe(e, this);
+        }
+        updateStatus(ThingStatus.ONLINE);
+    }
+
+    @Override
     public void dispose() {
         Toshiba2MqttBrokerHandler broker = getBrokerHandler();
         if (broker != null) {
+            broker.unregisterConnectionListener(this);
             String s = stateTopic;
             String a = availableTopic;
             String e = energyTopic;
@@ -250,7 +273,10 @@ public class Toshiba2MqttAcHandler extends BaseThingHandler implements MqttMessa
     public void processMessage(String topic, byte[] payload) {
         String value = new String(payload, StandardCharsets.UTF_8).trim();
 
-        if (topic.equals(availableTopic)) {
+        // Match by exact topic when known, but fall back to suffix matching so a
+        // message is never dropped just because a topic field was not set yet at
+        // the exact instant the (retained) message was delivered.
+        if (matchesTopic(topic, availableTopic, Toshiba2MqttBindingConstants.TOPIC_SEG_AVAILABLE)) {
             if (Toshiba2MqttBindingConstants.PAYLOAD_ONLINE.equalsIgnoreCase(value)) {
                 updateStatus(ThingStatus.ONLINE);
             } else if (Toshiba2MqttBindingConstants.PAYLOAD_OFFLINE.equalsIgnoreCase(value)) {
@@ -259,14 +285,26 @@ public class Toshiba2MqttAcHandler extends BaseThingHandler implements MqttMessa
             return;
         }
 
-        if (topic.equals(energyTopic)) {
+        if (matchesTopic(topic, energyTopic, Toshiba2MqttBindingConstants.TOPIC_SEG_ENERGY_WH)) {
             updateEnergy(value);
             return;
         }
 
-        if (topic.equals(stateTopic)) {
+        if (matchesTopic(topic, stateTopic, Toshiba2MqttBindingConstants.TOPIC_SEG_STATE)) {
             updateFromStateJson(value);
         }
+    }
+
+    /**
+     * True if {@code topic} equals the resolved {@code expected} topic, or (as a
+     * defensive fallback) ends with {@code /<slug>/<segment>} when the resolved
+     * field is not available yet.
+     */
+    private boolean matchesTopic(String topic, @Nullable String expected, String segment) {
+        if (expected != null) {
+            return topic.equals(expected);
+        }
+        return topic.endsWith("/" + slug + "/" + segment);
     }
 
     private void updateEnergy(String value) {
@@ -350,23 +388,11 @@ public class Toshiba2MqttAcHandler extends BaseThingHandler implements MqttMessa
 
     @Override
     public void bridgeStatusChanged(org.openhab.core.thing.ThingStatusInfo bridgeStatusInfo) {
+        // Subscriptions are handled centrally via onBrokerConnected() to avoid a
+        // race that could drop retained values. Here we only reflect the bridge
+        // status onto this thing; when the bridge comes ONLINE the broker will
+        // (re-)fire onBrokerConnected() which performs the actual (re-)subscribe.
         if (bridgeStatusInfo.getStatus() == ThingStatus.ONLINE) {
-            Toshiba2MqttBrokerHandler broker = getBrokerHandler();
-            if (broker != null) {
-                // Re-subscribe now that the broker connection is (re-)established.
-                String s = stateTopic;
-                String a = availableTopic;
-                String e = energyTopic;
-                if (s != null) {
-                    broker.subscribe(s, this);
-                }
-                if (a != null) {
-                    broker.subscribe(a, this);
-                }
-                if (e != null) {
-                    broker.subscribe(e, this);
-                }
-            }
             updateStatus(ThingStatus.ONLINE);
         } else {
             updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.BRIDGE_OFFLINE);
