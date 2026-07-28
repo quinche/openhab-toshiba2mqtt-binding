@@ -71,10 +71,7 @@ public class Toshiba2MqttDiscoveryService
     public void dispose() {
         super.dispose();
         stopBackgroundScan();
-        Toshiba2MqttBrokerHandler handler = thingHandler;
-        if (handler != null) {
-            handler.setDiscoveryService(null);
-        }
+        thingHandler.setDiscoveryService(null);
     }
 
     private String supportedWildcardTopic() {
@@ -103,9 +100,6 @@ public class Toshiba2MqttDiscoveryService
      */
     public synchronized void startBackgroundScan() {
         Toshiba2MqttBrokerHandler handler = thingHandler;
-        if (handler == null) {
-            return;
-        }
         String topic = supportedWildcardTopic();
         String current = subscribedTopic;
         if (current != null && !current.equals(topic)) {
@@ -122,7 +116,7 @@ public class Toshiba2MqttDiscoveryService
     public synchronized void stopBackgroundScan() {
         Toshiba2MqttBrokerHandler handler = thingHandler;
         String current = subscribedTopic;
-        if (handler != null && current != null) {
+        if (current != null) {
             handler.unsubscribe(current, this);
         }
         subscribedTopic = null;
@@ -131,9 +125,6 @@ public class Toshiba2MqttDiscoveryService
     @Override
     public void processMessage(String topic, byte[] payload) {
         Toshiba2MqttBrokerHandler handler = thingHandler;
-        if (handler == null) {
-            return;
-        }
         String prefix = handler.getPrefix();
         // topic = <prefix>/<slug>/supported
         String expectedPrefix = prefix + "/";
@@ -156,8 +147,11 @@ public class Toshiba2MqttDiscoveryService
         String name = slug;
         try {
             SupportedDTO dto = gson.fromJson(json, SupportedDTO.class);
-            if (dto != null && dto.name != null && !dto.name.isBlank()) {
-                name = dto.name;
+            if (dto != null) {
+                String dtoName = dto.name;
+                if (dtoName != null && !dtoName.isBlank()) {
+                    name = dtoName;
+                }
             }
         } catch (JsonSyntaxException e) {
             logger.debug("Could not parse supported JSON for slug {}: {}", slug, e.getMessage());

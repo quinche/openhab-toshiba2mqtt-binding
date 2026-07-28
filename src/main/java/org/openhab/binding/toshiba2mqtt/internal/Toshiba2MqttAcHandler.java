@@ -98,13 +98,16 @@ public class Toshiba2MqttAcHandler extends BaseThingHandler implements MqttMessa
         }
 
         String base = broker.getPrefix() + "/" + slug;
-        stateTopic = base + "/" + Toshiba2MqttBindingConstants.TOPIC_SEG_STATE;
-        availableTopic = base + "/" + Toshiba2MqttBindingConstants.TOPIC_SEG_AVAILABLE;
-        energyTopic = base + "/" + Toshiba2MqttBindingConstants.TOPIC_SEG_ENERGY_WH;
+        String st = base + "/" + Toshiba2MqttBindingConstants.TOPIC_SEG_STATE;
+        String at = base + "/" + Toshiba2MqttBindingConstants.TOPIC_SEG_AVAILABLE;
+        String et = base + "/" + Toshiba2MqttBindingConstants.TOPIC_SEG_ENERGY_WH;
+        stateTopic = st;
+        availableTopic = at;
+        energyTopic = et;
 
-        broker.subscribe(stateTopic, this);
-        broker.subscribe(availableTopic, this);
-        broker.subscribe(energyTopic, this);
+        broker.subscribe(st, this);
+        broker.subscribe(at, this);
+        broker.subscribe(et, this);
 
         if (broker.isConnected()) {
             updateStatus(ThingStatus.ONLINE);
