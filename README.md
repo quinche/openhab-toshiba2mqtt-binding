@@ -21,7 +21,23 @@ automatic discovery of AC units by listening to the retained
 > (parent POM `5.1.5-SNAPSHOT`, Java 21). Bridge + AC auto-discovery, control,
 > live state, and energy reporting are verified working. Retained values are
 > delivered reliably across restarts via a deterministic re-subscribe on broker
-> (re)connect. See [BUILD.md](BUILD.md) for how to build and deploy it.
+> (re)connect.
+
+## Installation
+
+**Option A — prebuilt JAR (quickest):** download the latest
+`org.openhab.binding.toshiba2mqtt-*.jar` from the
+[Releases](https://github.com/quinche/openhab-toshiba2mqtt-binding/releases)
+page, drop it into `<openhab>/addons/`, and make sure the **MQTT Binding**
+(which pulls in the `openhab-transport-mqtt` feature) is installed. Then set up
+a bridge + things (see the example below).
+
+**Option B — build it yourself:** see [BUILD.md](BUILD.md) for the full,
+verified build & deploy procedure (build inside an `openhab-addons` checkout,
+JDK 21 + Maven).
+
+> Either way you also need the companion **toshiba2mqtt** service running and
+> connected to the same MQTT broker (see prerequisite above).
 
 ## Reference bindings
 

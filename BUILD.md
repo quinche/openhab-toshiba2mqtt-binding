@@ -1,103 +1,125 @@
 # Building the Toshiba2MQTT binding
 
-> **Honest status:** This binding was written by static analysis against the
-> current openHAB 5.x API (openHAB core, targeting the
-> `org.openhab.addons.reactor.bundles` parent version `5.1.5-SNAPSHOT` to match
-> an openHAB 5.1.4 runtime, Java 21).
-> It has **NOT been compiled or runtime-tested** on the machine that generated
-> it — no JDK/Maven was available there. A first real compile pass is required
-> and will very likely surface small fixes (imports, exact SI unit constants,
-> minor API signature drift between core snapshots). Treat this as a solid,
-> near-complete draft rather than a verified artifact.
+> **Status:** This binding is **built and running in production** against
+> openHAB **5.1.4** (parent POM `5.1.5-SNAPSHOT`, Java 21). The steps below are
+> the verified procedure used to build and deploy it. If you only want to run
+> it, grab the prebuilt JAR from the
+> [Releases](https://github.com/quinche/openhab-toshiba2mqtt-binding/releases)
+> page instead (see [README](README.md) → Installation).
 
-## Recommended: build inside an openhab-addons checkout
+## Prerequisites
+
+- **JDK 21** (e.g. Azul Zulu 21)
+- **Maven 3.9+**
+- An **openhab-addons** checkout whose branch/version matches this binding's
+  parent POM (see step 2).
+
+## Build inside an openhab-addons checkout (recommended)
 
 This is the officially supported path and the easiest way to resolve all
-dependencies (openHAB core, the MQTT transport bundle, the build toolchain,
-Spotless/Checkstyle, bnd/OSGi tooling).
+dependencies (openHAB core, the MQTT transport bundle, Spotless/Checkstyle,
+bnd/OSGi tooling). The reactor picks the bundle up automatically once it is
+placed under `bundles/` — no manual `bundles/pom.xml` edit is required for a
+local build.
 
-1. Install prerequisites:
-   - JDK **21**
-   - Maven **3.9+**
-
-2. Clone openHAB add-ons (matching the version in `pom.xml`):
+1. Clone openHAB add-ons on the **matching branch**. This binding targets
+   `5.1.5-SNAPSHOT` (the `5.1.x` branch, compatible with an openHAB 5.1.4
+   runtime):
 
    ```bash
-   git clone https://github.com/openhab/openhab-addons.git
+   git clone --depth 1 --branch 5.1.x https://github.com/openhab/openhab-addons.git
    cd openhab-addons
    ```
 
-   **Important:** the `org.openhab.addons.reactor.bundles` version in this
-   binding's `pom.xml` **must match** the version in the checkout's
-   `bundles/pom.xml`. This binding currently targets `5.1.5-SNAPSHOT` (the
-   `5.1.x` branch, compatible with an openHAB 5.1.4 runtime). If you build
-   against a different branch/tag, set the parent `<version>` in `pom.xml` to
-   whatever `grep -m1 "<version>" bundles/pom.xml` reports.
-
-3. Copy this binding into the checkout:
+2. **Verify the parent version matches.** The
+   `org.openhab.addons.reactor.bundles` version in this binding's `pom.xml`
+   **must equal** the checkout's:
 
    ```bash
-   cp -r /path/to/openhab-toshiba2mqtt bundles/org.openhab.binding.toshiba2mqtt
+   grep -m1 "<version>" bundles/pom.xml     # e.g. 5.1.5-SNAPSHOT
    ```
 
-4. Register the module in `bundles/pom.xml` (add a `<module>` line) and add a
-   feature entry in `bom/openhab-addons/pom.xml` if you want it in the BOM
-   (optional for a local build).
+   If it differs (e.g. you checked out `main` which is a newer SNAPSHOT), set
+   the parent `<version>` in this binding's `pom.xml` accordingly, otherwise the
+   parent POM is unresolvable.
 
-5. Build just this bundle:
+3. Place this binding into the checkout:
+
+   ```bash
+   git clone https://github.com/quinche/openhab-toshiba2mqtt-binding.git \
+       bundles/org.openhab.binding.toshiba2mqtt
+   ```
+
+4. Build just this bundle (from the binding folder; it finds the parent reactor
+   automatically):
 
    ```bash
    cd bundles/org.openhab.binding.toshiba2mqtt
-   mvn clean install
+   mvn spotless:apply          # auto-format to satisfy the strict style checks
+   mvn clean install -DskipTests
    ```
 
-   To skip the (strict) code-style checks during early iteration:
-
-   ```bash
-   mvn clean install -DskipChecks -Dspotless.check.skip=true
-   ```
-
-6. The resulting bundle is `target/org.openhab.binding.toshiba2mqtt-<version>.jar`.
+   The resulting bundle is
+   `target/org.openhab.binding.toshiba2mqtt-<version>.jar`.
 
 ## Installing into a running openHAB
 
-- Drop the built `.jar` into `<openhab>/addons/`, **or**
-- From the Karaf console:
+Copy the built bundle into the addons folder. **Pick the real bundle JAR**, not
+the `-sources`/`-javadoc` artifacts:
 
-  ```
-  feature:repo-add mvn:org.openhab.addons.bundles/org.openhab.binding.toshiba2mqtt/<version>/xml/features
-  feature:install openhab-binding-toshiba2mqtt
+```bash
+JAR=$(ls -t target/*.jar | grep -v sources | grep -v javadoc | head -1)
+echo "Deploying: $JAR"
+sudo cp "$JAR" /usr/share/openhab/addons/
+sudo chown openhab:openhab /usr/share/openhab/addons/org.openhab.binding.toshiba2mqtt-*.jar
+```
+
+Self-built bindings must go into the `addons/` folder — they cannot be added via
+`addons.cfg` (that only knows official store add-ons). The MQTT transport
+feature (`openhab-transport-mqtt`) is required and is pulled in automatically as
+long as the **MQTT Binding** is installed (it is also declared in
+`src/main/feature/feature.xml`).
+
+Verify the bundle is active:
+
+```bash
+ssh -p 8101 openhab@localhost "bundle:list | grep -i toshiba"   # → Active
+```
+
+## Tips & gotchas (learned the hard way)
+
+- **`spotless:apply` first.** The openHAB build enforces strict formatting,
+  null-safety (`@NonNullByDefault`), and an exact license header
+  (`Copyright (c) 2010-2025 Contributors to the openHAB project` — note the
+  year matches the branch, e.g. 2025 for 5.1.x). Running `mvn spotless:apply`
+  before `install` avoids most style-check failures. The repo is already stored
+  pre-formatted, so a fresh clone typically needs no manual formatting.
+- **Grab the right JAR.** `ls -t target/*.jar | head -1` often picks the
+  `-sources.jar`. Always filter out `-sources` and `-javadoc` (see the deploy
+  snippet above), and delete any stale `-sources.jar` you may have copied into
+  `addons/` by mistake.
+- **New/changed channels not showing?** After deploying a JAR with modified
+  thing-types, an existing text-config thing may still show its old channel
+  list. Re-load the things file to force a re-subscribe:
+  `touch /etc/openhab/things/<your>.things`. If the thing-type XML itself seems
+  cached, a full cache clear + restart is the reliable fallback:
+
+  ```bash
+  sudo systemctl stop openhab
+  sudo rm -rf /var/lib/openhab/cache/org.eclipse.osgi
+  sudo systemctl start openhab
   ```
 
-The binding requires the MQTT transport feature `openhab-transport-mqtt`, which
-is declared as a dependency in `src/main/feature/feature.xml` and is part of
-openHAB core (also pulled in automatically if you have the `MQTT Binding`
-installed).
+- **Retained values arrive late/NULL right after deploy.** The handler
+  re-subscribes deterministically on every broker (re)connect, but if a thing
+  initialises before the broker link is up, a retained topic value can lag a
+  minute or two. A things-file reload (`touch`) forces the re-subscribe.
 
 ## Stand-alone build (advanced / not recommended)
 
-Building outside the addons reactor means you must provide the openHAB core
-artifacts and the bnd/OSGi packaging yourself. You would need to:
-
-- Add explicit `<dependency>` entries for `org.openhab.core`,
-  `org.openhab.core.thing`, `org.openhab.core.config.discovery`,
-  `org.openhab.core.io.transport.mqtt`, and the HiveMQ MQTT client transitive
-  deps, all with `provided` scope.
-- Reproduce the bnd instructions/packaging that the reactor parent supplies.
-
-This is significantly more work than the reactor build and is only worth it if
-you cannot use an addons checkout. Prefer the reactor build above.
-
-## Likely first-compile fixups to watch for
-
-- **SI unit constants**: the code uses `org.openhab.core.library.unit.SIUnits.CELSIUS`
-  and `org.openhab.core.library.unit.Units.WATT_HOUR`. Confirm these exact names
-  in your core version (they are stable, but verify).
-- **`AbstractThingHandlerDiscoveryService` constructor arity**: verified against
-  core `main`; if you build against an older 5.x tag, check the constructor
-  signature (`(Class<T>, Set<ThingTypeUID>, int, boolean)`).
-- **Unused imports / Spotless formatting**: the openHAB build enforces strict
-  formatting and license headers. Run `mvn spotless:apply` to auto-format.
-- **`bridgeStatusChanged` signature**: uses
-  `org.openhab.core.thing.ThingStatusInfo`; confirm it is imported/qualified
-  correctly (it is fully qualified in the source to avoid ambiguity).
+Building outside the addons reactor means providing the openHAB core artifacts
+and the bnd/OSGi packaging yourself (explicit `provided`-scope dependencies for
+`org.openhab.core`, `org.openhab.core.thing`,
+`org.openhab.core.config.discovery`, `org.openhab.core.io.transport.mqtt`, plus
+the reactor's bnd instructions). This is significantly more work than the
+reactor build and is only worth it if you cannot use an addons checkout.
