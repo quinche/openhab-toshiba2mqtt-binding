@@ -140,21 +140,22 @@ when
     Item Toshiba_Living_EnergyMonth changed
 then
     val nowState = Toshiba_Living_EnergyMonth.state
-    if (!(nowState instanceof QuantityType)) return;
-    val double nowWh = (nowState as QuantityType<Energy>).toUnit(Units.WATT_HOUR).doubleValue
-    val baseState = Toshiba_Living_HourBaseline.state
-    if (!(baseState instanceof QuantityType)) {
-        Toshiba_Living_HourBaseline.postUpdate(new QuantityType(nowWh, Units.WATT_HOUR))
-        Toshiba_Living_HourEnergy.postUpdate(new QuantityType(0, Units.WATT_HOUR))
-        return;
+    if (nowState instanceof QuantityType<?>) {
+        val double nowWh = nowState.toUnit(Units.WATT_HOUR).doubleValue
+        val baseState = Toshiba_Living_HourBaseline.state
+        if (baseState instanceof QuantityType<?>) {
+            val double baseWh = baseState.toUnit(Units.WATT_HOUR).doubleValue
+            var double diff = nowWh - baseWh
+            if (diff < 0) {      // month rollover: counter reset -> re-baseline
+                Toshiba_Living_HourBaseline.postUpdate(QuantityType.valueOf(nowWh, Units.WATT_HOUR))
+                diff = 0
+            }
+            Toshiba_Living_HourEnergy.postUpdate(QuantityType.valueOf(diff, Units.WATT_HOUR))
+        } else {
+            Toshiba_Living_HourBaseline.postUpdate(QuantityType.valueOf(nowWh, Units.WATT_HOUR))
+            Toshiba_Living_HourEnergy.postUpdate(QuantityType.valueOf(0, Units.WATT_HOUR))
+        }
     }
-    val double baseWh = (baseState as QuantityType<Energy>).toUnit(Units.WATT_HOUR).doubleValue
-    var double diff = nowWh - baseWh
-    if (diff < 0) {          // month rollover: counter reset -> re-baseline
-        Toshiba_Living_HourBaseline.postUpdate(new QuantityType(nowWh, Units.WATT_HOUR))
-        diff = 0
-    }
-    Toshiba_Living_HourEnergy.postUpdate(new QuantityType(diff, Units.WATT_HOUR))
 end
 
 rule "Living hour counter reset"
@@ -162,9 +163,10 @@ when
     Time cron "0 0 * * * ?"   // every full hour
 then
     val nowState = Toshiba_Living_EnergyMonth.state
-    if (nowState instanceof QuantityType) {
-        Toshiba_Living_HourBaseline.postUpdate(nowState as QuantityType)
-        Toshiba_Living_HourEnergy.postUpdate(new QuantityType(0, Units.WATT_HOUR))
+    if (nowState instanceof QuantityType<?>) {
+        val double nowWh = nowState.toUnit(Units.WATT_HOUR).doubleValue
+        Toshiba_Living_HourBaseline.postUpdate(QuantityType.valueOf(nowWh, Units.WATT_HOUR))
+        Toshiba_Living_HourEnergy.postUpdate(QuantityType.valueOf(0, Units.WATT_HOUR))
     }
 end
 ```
