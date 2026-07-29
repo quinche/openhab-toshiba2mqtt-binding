@@ -83,6 +83,7 @@
 			<channel id="selfCleaning" typeId="selfCleaning"/>
 			<channel id="wirelessLed" typeId="wirelessLed"/>
 			<channel id="energy" typeId="energy"/>
+			<channel id="energyThisMonth" typeId="energyThisMonth"/>
 		</channels>
 
 		<representation-property>slug</representation-property>
@@ -216,6 +217,14 @@
 		<item-type>Number:Energy</item-type>
 		<label>Energy</label>
 		<description>Cumulative energy consumption reported by the unit (Wh).</description>
+		<category>Energy</category>
+		<state readOnly="true" pattern="%.0f %unit%"/>
+	</channel-type>
+
+	<channel-type id="energyThisMonth">
+		<item-type>Number:Energy</item-type>
+		<label>Energy This Month</label>
+		<description>Energy consumed by the unit so far in the current calendar month (Wh).</description>
 		<category>Energy</category>
 		<state readOnly="true" pattern="%.0f %unit%"/>
 	</channel-type>
