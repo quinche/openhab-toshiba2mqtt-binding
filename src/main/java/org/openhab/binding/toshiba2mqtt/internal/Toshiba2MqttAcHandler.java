@@ -67,6 +67,7 @@ public class Toshiba2MqttAcHandler extends BaseThingHandler
     private @Nullable String availableTopic;
     private @Nullable String energyTopic;
     private @Nullable String energyThisMonthTopic;
+    private @Nullable String energyMonthlyTopic;
 
     public Toshiba2MqttAcHandler(Thing thing) {
         super(thing);
@@ -104,6 +105,7 @@ public class Toshiba2MqttAcHandler extends BaseThingHandler
         availableTopic = base + "/" + Toshiba2MqttBindingConstants.TOPIC_SEG_AVAILABLE;
         energyTopic = base + "/" + Toshiba2MqttBindingConstants.TOPIC_SEG_ENERGY_WH;
         energyThisMonthTopic = base + "/" + Toshiba2MqttBindingConstants.TOPIC_SEG_ENERGY_THIS_MONTH;
+        energyMonthlyTopic = base + "/" + Toshiba2MqttBindingConstants.TOPIC_SEG_ENERGY_MONTHLY;
 
         // Register as a connection listener. The broker calls onBrokerConnected()
         // now (if already connected) or as soon as the connection comes up, which
@@ -129,6 +131,7 @@ public class Toshiba2MqttAcHandler extends BaseThingHandler
         String a = availableTopic;
         String e = energyTopic;
         String em = energyThisMonthTopic;
+        String emo = energyMonthlyTopic;
         if (s != null) {
             broker.subscribe(s, this);
         }
@@ -140,6 +143,9 @@ public class Toshiba2MqttAcHandler extends BaseThingHandler
         }
         if (em != null) {
             broker.subscribe(em, this);
+        }
+        if (emo != null) {
+            broker.subscribe(emo, this);
         }
         updateStatus(ThingStatus.ONLINE);
     }
@@ -153,6 +159,7 @@ public class Toshiba2MqttAcHandler extends BaseThingHandler
             String a = availableTopic;
             String e = energyTopic;
             String em = energyThisMonthTopic;
+            String emo = energyMonthlyTopic;
             if (s != null) {
                 broker.unsubscribe(s, this);
             }
@@ -164,6 +171,9 @@ public class Toshiba2MqttAcHandler extends BaseThingHandler
             }
             if (em != null) {
                 broker.unsubscribe(em, this);
+            }
+            if (emo != null) {
+                broker.unsubscribe(emo, this);
             }
         }
         super.dispose();
@@ -306,6 +316,12 @@ public class Toshiba2MqttAcHandler extends BaseThingHandler
             return;
         }
 
+        if (matchesTopic(topic, energyMonthlyTopic,
+                Toshiba2MqttBindingConstants.TOPIC_SEG_ENERGY_MONTHLY)) {
+            updateEnergyMonthly(value);
+            return;
+        }
+
         if (matchesTopic(topic, stateTopic, Toshiba2MqttBindingConstants.TOPIC_SEG_STATE)) {
             updateFromStateJson(value);
         }
@@ -346,6 +362,15 @@ public class Toshiba2MqttAcHandler extends BaseThingHandler
         } catch (NumberFormatException e) {
             logger.debug("Invalid energy_this_month payload '{}': {}", value, e.getMessage());
         }
+    }
+
+    private void updateEnergyMonthly(String value) {
+        if (value.isEmpty()) {
+            return;
+        }
+        // Published as JSON ({"year":..,"unit":"Wh","months":{"01":..}}); exposed
+        // verbatim as a String so rules / UIs can parse the per-month detail.
+        updateState(Toshiba2MqttBindingConstants.CHANNEL_ENERGY_MONTHLY, new StringType(value));
     }
 
     private void updateFromStateJson(String json) {

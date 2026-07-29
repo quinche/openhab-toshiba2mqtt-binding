@@ -99,10 +99,79 @@ The MQTT transport API (`MqttBrokerConnection`, `MqttMessageSubscriber`,
 | `selfCleaning`       | Switch             | ✓  | `state.self_cleaning`              | –                                |
 | `wirelessLed`        | Switch             | ✓  | `state.wireless_led`               | –                                |
 | `energy`             | Number:Energy      | ✓  | `<prefix>/<slug>/energy_wh` (Wh)   | –                                |
+| `energyThisMonth`    | Number:Energy      | ✓  | `<prefix>/<slug>/energy_this_month` (Wh) | –                          |
+| `energyMonthly`      | String (JSON)      | ✓  | `<prefix>/<slug>/energy_monthly`   | –                                |
 
 The handler primarily reads the consolidated `<prefix>/<slug>/state` JSON topic.
-Availability is tracked via `<prefix>/<slug>/available`. Energy is read from the
-dedicated `<prefix>/<slug>/energy_wh` numeric topic.
+Availability is tracked via `<prefix>/<slug>/available`. Energy figures are read
+from the dedicated numeric topics `<prefix>/<slug>/energy_wh` (year-to-date) and
+`<prefix>/<slug>/energy_this_month` (current calendar month). `energyMonthly`
+carries the raw per-month JSON (`{"year":2026,"unit":"Wh","months":{"01":..}}`)
+for rules/UIs that want the full breakdown.
+
+> These energy topics are published by the toshiba2mqtt service for units that
+> report energy. Note: the Toshiba cloud only exposes **monthly** granularity
+> (no hourly/daily), so `energyThisMonth` updates roughly every 10 minutes as a
+> slow-moving cumulative counter that resets at the start of each month.
+
+### Hourly counter recipe (derived in openHAB)
+
+The cloud does not expose hourly energy, but you can derive a per-hour counter
+from `energyThisMonth` (a monotonic within-month counter) with two Items and two
+rules per unit. Requires persistence with `restoreOnStartup` so the baseline
+survives restarts.
+
+**Items:**
+
+```java
+Number:Energy Toshiba_Living_EnergyMonth   "Month [%.3f kWh]"    { channel="toshiba2mqtt:ac:local:living:energyThisMonth" }
+Number:Energy Toshiba_Living_HourBaseline  "Baseline [%.3f kWh]"
+Number:Energy Toshiba_Living_HourEnergy    "This hour [%.3f kWh]"
+```
+
+**Rules:**
+
+```java
+import org.openhab.core.library.types.QuantityType
+import org.openhab.core.library.unit.Units
+
+rule "Living hour counter update"
+when
+    Item Toshiba_Living_EnergyMonth changed
+then
+    val nowState = Toshiba_Living_EnergyMonth.state
+    if (!(nowState instanceof QuantityType)) return;
+    val double nowWh = (nowState as QuantityType<Energy>).toUnit(Units.WATT_HOUR).doubleValue
+    val baseState = Toshiba_Living_HourBaseline.state
+    if (!(baseState instanceof QuantityType)) {
+        Toshiba_Living_HourBaseline.postUpdate(new QuantityType(nowWh, Units.WATT_HOUR))
+        Toshiba_Living_HourEnergy.postUpdate(new QuantityType(0, Units.WATT_HOUR))
+        return;
+    }
+    val double baseWh = (baseState as QuantityType<Energy>).toUnit(Units.WATT_HOUR).doubleValue
+    var double diff = nowWh - baseWh
+    if (diff < 0) {          // month rollover: counter reset -> re-baseline
+        Toshiba_Living_HourBaseline.postUpdate(new QuantityType(nowWh, Units.WATT_HOUR))
+        diff = 0
+    }
+    Toshiba_Living_HourEnergy.postUpdate(new QuantityType(diff, Units.WATT_HOUR))
+end
+
+rule "Living hour counter reset"
+when
+    Time cron "0 0 * * * ?"   // every full hour
+then
+    val nowState = Toshiba_Living_EnergyMonth.state
+    if (nowState instanceof QuantityType) {
+        Toshiba_Living_HourBaseline.postUpdate(nowState as QuantityType)
+        Toshiba_Living_HourEnergy.postUpdate(new QuantityType(0, Units.WATT_HOUR))
+    }
+end
+```
+
+`HourEnergy` tracks consumption since the top of the hour and resets to 0 every
+full hour. Because the source updates ~every 10 min, the value moves in steps,
+not continuously.
 
 ### `power_select` note
 

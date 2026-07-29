@@ -84,6 +84,7 @@
 			<channel id="wirelessLed" typeId="wirelessLed"/>
 			<channel id="energy" typeId="energy"/>
 			<channel id="energyThisMonth" typeId="energyThisMonth"/>
+			<channel id="energyMonthly" typeId="energyMonthly"/>
 		</channels>
 
 		<representation-property>slug</representation-property>
@@ -227,6 +228,13 @@
 		<description>Energy consumed by the unit so far in the current calendar month (Wh).</description>
 		<category>Energy</category>
 		<state readOnly="true" pattern="%.0f %unit%"/>
+	</channel-type>
+
+	<channel-type id="energyMonthly" advanced="true">
+		<item-type>String</item-type>
+		<label>Energy Monthly (JSON)</label>
+		<description>Per-month energy breakdown for the current year as JSON, e.g. {"year":2026,"unit":"Wh","months":{"01":1488,...}}.</description>
+		<state readOnly="true"/>
 	</channel-type>
 
 </thing:thing-descriptions>

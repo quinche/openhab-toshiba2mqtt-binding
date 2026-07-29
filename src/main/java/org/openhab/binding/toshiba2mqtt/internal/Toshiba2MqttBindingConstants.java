@@ -59,6 +59,7 @@ public class Toshiba2MqttBindingConstants {
     public static final String CHANNEL_WIRELESS_LED = "wirelessLed";
     public static final String CHANNEL_ENERGY = "energy";
     public static final String CHANNEL_ENERGY_THIS_MONTH = "energyThisMonth";
+    public static final String CHANNEL_ENERGY_MONTHLY = "energyMonthly";
 
     // MQTT attribute keys (as used by the toshiba2mqtt python service state JSON and
     // as the <attr> segment in per-attribute and set/<attr> topics)
@@ -77,6 +78,7 @@ public class Toshiba2MqttBindingConstants {
     public static final String ATTR_WIRELESS_LED = "wireless_led";
     public static final String ATTR_ENERGY_WH = "energy_wh";
     public static final String ATTR_ENERGY_THIS_MONTH = "energy_this_month";
+    public static final String ATTR_ENERGY_MONTHLY = "energy_monthly";
 
     // MQTT topic segments
     public static final String TOPIC_BRIDGE_STATE = "bridge/state";
@@ -85,6 +87,7 @@ public class Toshiba2MqttBindingConstants {
     public static final String TOPIC_SEG_AVAILABLE = "available";
     public static final String TOPIC_SEG_ENERGY_WH = "energy_wh";
     public static final String TOPIC_SEG_ENERGY_THIS_MONTH = "energy_this_month";
+    public static final String TOPIC_SEG_ENERGY_MONTHLY = "energy_monthly";
     public static final String TOPIC_SEG_SET = "set";
 
     // MQTT payload constants
